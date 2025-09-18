@@ -13,11 +13,10 @@
                 <h4 class="mb-0">Estudiantes por curso</h4>
             </div>
             <div class="card-body">
-                <div class="mb-3">
-                    <label for="cursoSelect" class="form-label">Seleccione un curso:</label>
-                    <select id="cursoSelect" class="form-select" style="max-width:400px;">
-                        <option value="">-- Seleccione --</option>
-                    </select>
+                <div class="mb-3 position-relative" style="max-width:400px;">
+                    <label for="cursoInput" class="form-label">Escriba el nombre del curso:</label>
+                    <input id="cursoInput" type="text" class="form-control" autocomplete="off" placeholder="Buscar curso...">
+                    <ul id="sugerenciasCursos" class="list-group position-absolute w-100" style="z-index:10; display:none;"></ul>
                 </div>
                 <div class="table-responsive">
                     <table id="tablaEstudiantes" class="table table-bordered table-striped" style="display:none;">
@@ -37,20 +36,63 @@
     </div>
 
     <script>
+    let cursos = [];
+    let cursosPorId = {};
     fetch('/api/cursos')
         .then(response => response.json())
         .then(data => {
-            const select = document.getElementById('cursoSelect');
+            cursos = data;
+            cursosPorId = {};
             data.forEach(curso => {
-                const option = document.createElement('option');
-                option.value = curso.id;
-                option.textContent = curso.nombre;
-                select.appendChild(option);
+                cursosPorId[curso.nombre] = curso.id;
             });
         });
 
-    document.getElementById('cursoSelect').addEventListener('change', function() {
-        const cursoId = this.value;
+    const input = document.getElementById('cursoInput');
+    const sugerencias = document.getElementById('sugerenciasCursos');
+    input.addEventListener('input', function() {
+        const valor = this.value.trim().toLowerCase();
+        sugerencias.innerHTML = '';
+        if (valor.length === 0) {
+            sugerencias.style.display = 'none';
+            return;
+        }
+        const filtrados = cursos.filter(c => c.nombre.toLowerCase().includes(valor));
+        if (filtrados.length > 0) {
+            filtrados.forEach(curso => {
+                const li = document.createElement('li');
+                li.className = 'list-group-item list-group-item-action';
+                li.textContent = curso.nombre;
+                li.dataset.cursoId = curso.id;
+                li.addEventListener('mousedown', function(e) {
+                    input.value = curso.nombre;
+                    sugerencias.style.display = 'none';
+                    mostrarEstudiantes(curso.id);
+                });
+                sugerencias.appendChild(li);
+            });
+            sugerencias.style.display = '';
+        } else {
+            sugerencias.style.display = 'none';
+        }
+    });
+
+    input.addEventListener('blur', function() {
+        setTimeout(() => sugerencias.style.display = 'none', 100);
+    });
+
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            const nombre = input.value.trim();
+            const cursoId = cursosPorId[nombre];
+            if (cursoId) {
+                sugerencias.style.display = 'none';
+                mostrarEstudiantes(cursoId);
+            }
+        }
+    });
+
+    function mostrarEstudiantes(cursoId) {
         const tabla = document.getElementById('tablaEstudiantes');
         const tbody = tabla.querySelector('tbody');
         tbody.innerHTML = '';
@@ -72,7 +114,7 @@
         } else {
             tabla.style.display = 'none';
         }
-    });
+    }
     </script>
 </body>
 </html>
